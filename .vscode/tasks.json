@@ -1,0 +1,135 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "SecureSense: Setup (venv + dependencies)",
+            "detail": "Create .venv with Python 3.11 and install all project dependencies.",
+            "type": "shell",
+            "command": "if (-not (Test-Path '.venv/Scripts/python.exe')) { py -3.11 -m venv .venv }; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & '.venv/Scripts/python.exe' -m pip install --upgrade pip; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & '.venv/Scripts/python.exe' -m pip install -r requirements.txt; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & '.venv/Scripts/python.exe' -m pip install -e .",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "powershell.exe",
+                    "args": ["-NoProfile", "-Command"]
+                }
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: API",
+            "detail": "Start FastAPI on http://127.0.0.1:8000",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "uvicorn", "apps.api.main:app",
+                "--host", "127.0.0.1", "--port", "8000"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "uvicorn",
+                "fileLocation": "relative",
+                "pattern": { "regexp": "^(.*)$", "message": 1 },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "Started server process",
+                    "endsPattern": "Uvicorn running on"
+                }
+            }
+        },
+        {
+            "label": "SecureSense: Dashboard",
+            "detail": "Start Streamlit on http://localhost:8501",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": [
+                "-m", "streamlit", "run", "apps/dashboard/app.py",
+                "--server.headless", "true",
+                "--server.port", "8501"
+            ],
+            "options": { "cwd": "${workspaceFolder}" },
+            "isBackground": true,
+            "problemMatcher": {
+                "owner": "streamlit",
+                "fileLocation": "relative",
+                "pattern": { "regexp": "^(.*)$", "message": 1 },
+                "background": {
+                    "activeOnStart": true,
+                    "beginsPattern": "Collecting usage statistics|Uvicorn server started",
+                    "endsPattern": "You can now view your Streamlit app"
+                }
+            }
+        },
+        {
+            "label": "SecureSense: Start API + Dashboard",
+            "detail": "Internal helper task: start both managed servers in parallel.",
+            "dependsOn": [
+                "SecureSense: API",
+                "SecureSense: Dashboard"
+            ],
+            "dependsOrder": "parallel",
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: Run (API + Dashboard)",
+            "detail": "Stop old instances, then start both servers; open http://localhost:8501 afterwards.",
+            "dependsOn": [
+                "SecureSense: Stop Servers",
+                "SecureSense: Start API + Dashboard"
+            ],
+            "dependsOrder": "sequence",
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: Stop Servers",
+            "detail": "Stop any running SecureSense API or dashboard process.",
+            "type": "shell",
+            "command": "$me=$PID; Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $me -and $_.CommandLine -match '(apps\\.api\\.main|apps/dashboard/app\\.py|SecureSense (API|Dashboard))' -and ($_.Name -in @('python.exe','pythonw.exe','uvicorn.exe','streamlit.exe','cmd.exe')) } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }; Start-Sleep -Milliseconds 1000; Write-Host 'SecureSense servers stopped.'",
+            "options": {
+                "cwd": "${workspaceFolder}",
+                "shell": {
+                    "executable": "powershell.exe",
+                    "args": ["-NoProfile", "-Command"]
+                }
+            },
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: Tests",
+            "detail": "Run the full pytest suite.",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": ["-m", "pytest"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "group": { "kind": "test", "isDefault": true },
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: Verify Ascon KAT",
+            "detail": "Check the bundled implementation against official NIST vectors.",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": ["scripts/check_ascon_kat.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: Demo Packet",
+            "detail": "Generate one encrypted demo packet using the .env key.",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": ["scripts/make_demo_packet.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        },
+        {
+            "label": "SecureSense: Benchmark",
+            "detail": "Write a new Ascon software benchmark CSV into results/.",
+            "type": "process",
+            "command": "${workspaceFolder}/.venv/Scripts/python.exe",
+            "args": ["scripts/benchmark_ascon.py"],
+            "options": { "cwd": "${workspaceFolder}" },
+            "problemMatcher": []
+        }
+    ]
+}

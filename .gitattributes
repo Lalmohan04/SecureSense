@@ -1,0 +1,19 @@
+﻿# Normalize text files
+* text=auto
+
+*.py text eol=lf
+*.md text eol=lf
+*.toml text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.json text eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.sh text eol=lf
+
+# Binary
+*.gif binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.pdf binary

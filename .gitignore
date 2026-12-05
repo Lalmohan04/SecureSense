@@ -1,0 +1,40 @@
+﻿# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+ENV/
+
+# Testing / lint / coverage
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets.*
+
+# Local data
+*.db
+*.sqlite
+*.sqlite3
+
+# App/runtime
+.streamlit/secrets.toml
+
+# IDE / OS
+.DS_Store
+Thumbs.db
+.idea/
+
+# Local scratch
+nul

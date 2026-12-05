@@ -1,0 +1,115 @@
+Metadata-Version: 2.4
+Name: securesense
+Version: 0.1.0
+Summary: Research prototype for lightweight authenticated encryption in IoT
+Requires-Python: >=3.11
+Description-Content-Type: text/markdown
+Requires-Dist: fastapi<1.0,>=0.115
+Requires-Dist: uvicorn[standard]<1.0,>=0.30
+Requires-Dist: pydantic-settings<3.0,>=2.5
+Requires-Dist: streamlit<2.0,>=1.39
+Requires-Dist: httpx<1.0,>=0.27
+Requires-Dist: python-dotenv<2.0,>=1.0
+Requires-Dist: cryptography>=43.0
+Requires-Dist: psutil>=6.0
+Provides-Extra: dev
+Requires-Dist: pytest>=8.0; extra == "dev"
+Requires-Dist: pytest-cov>=5.0; extra == "dev"
+Requires-Dist: ruff>=0.6; extra == "dev"
+
+# SecureSense
+
+**Lightweight cryptography for IoT sensor communication — research prototype**
+
+A structured Python API + dashboard + simulator, with a documented optional ESP32/DHT11 path. This is an academic prototype, not production-hardened software.
+
+## Cryptographic scope and important caveats
+
+- The starter runs in simulation mode without hardware.
+- Do not claim laptop benchmarks represent ESP32 performance.
+- Before claiming standards-compliant Ascon results, use a vetted implementation of finalized **NIST SP 800-232 Ascon-AEAD128** and verify official test vectors. Older Ascon v1.2 implementations are not automatically interchangeable.
+- In hardware mode, encrypt on the ESP32 before transmitting. Server-side encryption after receiving plaintext does not protect the sensor-to-server network hop.
+- Never reuse a nonce with the same key. Never commit keys or `.env`.
+
+## Architecture
+
+```text
+Simulation: Python sensor -> crypto adapter -> FastAPI -> dashboard / reports
+
+Hardware: DHT11 -> ESP32 -> on-device Ascon-AEAD128 -> API -> verify/decrypt
+```
+
+## Structure
+
+```text
+securesense/
+├── apps/api/                 # FastAPI routes and schemas
+├── apps/dashboard/           # Streamlit UI only
+├── firmware/esp32_dht11/     # Hardware integration plan
+├── src/securesense/
+│   ├── config.py             # Environment configuration
+│   ├── crypto/               # AEAD abstraction and Ascon adapter
+│   ├── domain/               # Domain models
+│   ├── services/             # Business logic
+│   ├── repositories/         # Persistence boundary
+│   └── simulation/           # Laptop-only sensor simulator
+├── tests/
+├── docs/
+├── scripts/
+├── .env.example
+├── pyproject.toml
+└── requirements.txt
+```
+
+## Setup (Windows PowerShell)
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -e ".[dev]"
+Copy-Item .env.example .env
+```
+
+## Run everything from VS Code (recommended)
+
+1. Open this folder in VS Code and install the recommended Python extensions when prompted.
+2. Select the interpreter `.venv\Scripts\python.exe` (Ctrl+Shift+P → “Python: Select Interpreter”). The setup task creates it if it does not exist.
+3. Run **Terminal → Run Task… → SecureSense: Setup (venv + dependencies)** once.
+4. Run **Terminal → Run Task… → SecureSense: Run (API + Dashboard)**. Two managed terminals start automatically.
+5. Open:
+   - Dashboard: `http://localhost:8501`
+   - API docs: `http://127.0.0.1:8000/docs`
+   - Health check: `http://127.0.0.1:8000/health`
+6. In the dashboard, open the **Live Simulation** tab and press **▶ Start simulation**. Encrypted readings are sent to the real API and return HTTP 202.
+7. Other available tasks: **SecureSense: Tests**, **SecureSense: Verify Ascon KAT**, **SecureSense: Demo Packet**, **SecureSense: Benchmark**. Press F5 for debug configurations.
+
+`RUN_SECURESENSE.bat` still works if you prefer launching outside VS Code. If `python` shows the Microsoft Store message in a new terminal but `py -3.11` works, select the `.venv` interpreter in VS Code — all tasks and debug configurations use it explicitly.
+
+Manual commands (if not using tasks):
+
+Run API: `.\.venv\Scripts\python.exe -m uvicorn apps.api.main:app --host 127.0.0.1 --port 8000`
+
+Run dashboard in a second terminal: `.\.venv\Scripts\python.exe -m streamlit run apps/dashboard/app.py --server.headless true`
+
+Always use `python -m ...` instead of bare `streamlit` or `uvicorn`: some managed Windows PCs block the `.exe` shortcuts in `.venv\Scripts` with Device Guard. Headless mode also avoids Streamlit's first-run email prompt.
+
+API docs: `http://127.0.0.1:8000/docs`; health: `http://127.0.0.1:8000/health`
+
+Run tests: `pytest`
+
+## Milestones
+
+1. Confirm API and dashboard start.
+2. Select and verify a SP 800-232-compatible Ascon backend.
+3. Implement simulator -> encrypt -> API -> authenticate/decrypt.
+4. Add tampering/replay tests and reproducible benchmarks.
+5. Add ESP32/DHT11 integration only after the software protocol is verified.
+
+## Security rules
+
+- Do not expose secret keys in logs or the dashboard.
+- Authenticate before releasing plaintext.
+- Add replay protection; AEAD alone does not stop replay.
+- Do not call statistical tests a proof of security.
+- Document library versions, test conditions and limitations.
